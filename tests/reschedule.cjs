@@ -54,7 +54,7 @@ function harness(options={}) {
    if(state.options.patchError&&!state.options.commitThenError)throw state.options.patchError;
    state.events.set(args.eventId,{...e,...copy(args.requestBody),extendedProperties:args.requestBody.extendedProperties?{...e.extendedProperties,private:{...e.extendedProperties?.private,...copy(args.requestBody.extendedProperties.private)}}:e.extendedProperties,etag:'"v2"'});
    if(state.options.commitThenError)throw Error('mock uncertain network result');return{data:copy(state.events.get(args.eventId))};},
-  insert:async args=>{state.inserts.push(copy(args));const e={...copy(args.requestBody),id:'new-event',htmlLink:'https://calendar.example.test/event'};state.events.set('new-event',e);return{data:e};},
+  insert:async args=>{state.inserts.push(copy(args));const e={...copy(args.requestBody),id:'new-event',htmlLink:'https://calendar.example.test/event'};if ('confirmedStart' in options) e.start = {dateTime: options.confirmedStart};state.events.set('new-event',e);return{data:e};},
   delete:async({eventId})=>{state.deletes.push(eventId);state.events.set(eventId,{...state.events.get(eventId),status:'cancelled'});return{};},
  },freebusy:{query:async()=>({data:{calendars:{'mock-calendar':{busy:options.freebusy||[]}}}})}};
  const env={GOOGLE_CALENDAR_ID:'mock-calendar',RESEND_API_KEY:'mock-resend',RESEND_FROM:'bookings@example.test',CANCEL_TOKEN_SECRET:'mock-secret',CLICKSEND_USERNAME:'mock-user',CLICKSEND_API_KEY:'mock-key',ALERT_SMS_TO:'mock-owner',SMS_SENDER:'mock-sender',...options.env};
@@ -79,6 +79,74 @@ function harness(options={}) {
 }
 async function test(name,fn){await fn();passed++;console.log('PASS '+name);}
 (async()=>{
+ await test('future cancellation links expire at the exact appointment start, including UK clock changes',async()=>{
+  const h=harness();
+  const {signCancelToken,verifyCancelToken}=h.load('lib/token.ts');
+  const payload={eventId:'future-event',uid:'fictional-owner'};
+  const first=signCancelToken(payload,'2027-10-31T01:30:00+01:00');
+  const second=signCancelToken(payload,'2027-10-31T01:30:00Z');
+  h.state.now+=25*3600_000;
+  assert.equal(verifyCancelToken(first).uid,payload.uid);
+  h.state.now=Date.parse('2027-10-31T00:30:00Z')-1;
+  assert.equal(verifyCancelToken(first).eventId,payload.eventId);
+  h.state.now++;
+  assert.equal(verifyCancelToken(first),null);
+  assert.equal(verifyCancelToken(second).exp,Date.parse('2027-10-31T01:30:00Z'));
+  h.state.now+=3600_001;
+  assert.equal(verifyCancelToken(second),null);
+ });
+ await test('invalid starts and tokens are rejected; old signed expiry is preserved',async()=>{
+  const h=harness();
+  const {signCancelToken,verifyCancelToken}=h.load('lib/token.ts');
+  for (const start of [undefined,null,'','invalid','2027-02-29T11:00:00Z','2027-01-01T11:00:00',
+    '2026-11-04T08:59:59Z','2026-11-04T09:00:00Z']) {
+   assert.throws(()=>signCancelToken({eventId:'event1'},start),/valid future appointment start/);
+  }
+  const expiry=h.state.now+24*3600_000;
+  const base=Buffer.from(JSON.stringify({eventId:'event1',exp:expiry})).toString('base64url');
+  const sig=require('crypto').createHmac('sha256','mock-secret').update(base).digest('base64url');
+  const legacy=base+'.'+sig;
+  assert.equal(verifyCancelToken('invalid'),null);
+  assert.equal(verifyCancelToken(base+'.invalid'),null);
+  h.state.now=expiry;
+  assert.equal(verifyCancelToken(legacy).exp,expiry);
+  h.state.now++;
+  assert.equal(verifyCancelToken(legacy),null);
+ });
+ await test('booking email uses Calendar-confirmed start and skips sending without it',async()=>{
+  for (const confirmedStart of ['2026-12-23T11:05:00Z',undefined]) {
+   const h=harness({confirmedStart});
+   const route=h.load('app/api/bookings/route.ts');
+   const response=await route.POST(h.request('POST',{summary:"Men's - Scissor cut",date:'2026-12-23',
+    startISO:'2026-12-23T11:00:00Z',customerName:'Test',customerPhone:'07900123456',attendeeEmail:'booking@example.test'}));
+   assert.equal(response.status,200);
+   assert.equal(h.state.sends.filter(x=>x.kind==='sms').length,2);
+   const emails=h.state.sends.filter(x=>x.kind==='original-email');
+   assert.equal(emails.length,confirmedStart ? 1 : 0);
+   if (confirmedStart) {
+    const url=new URL(emails[0].body.html.match(/href="([^"]+)"/)[1]);
+    assert.equal(url.pathname,'/cancel');
+    const token=h.load('lib/token.ts').verifyCancelToken(url.searchParams.get('token'));
+    assert.equal(token.exp,Date.parse(confirmedStart));
+    assert.equal(token.eventId,'new-event');
+   }
+  }
+ });
+ await test('reschedule email expires at the saved new start, preserving event identity',async()=>{
+  const h=harness();
+  assert.equal((await h.post()).status,200);
+  const email=h.state.sends.find(x=>x.kind==='email');
+  const url=new URL(email.body.text.split('Cancel: ')[1]);
+  assert.equal(url.pathname,'/cancel');
+  const verify=h.load('lib/token.ts').verifyCancelToken;
+  const token=url.searchParams.get('token');
+  const start=Date.parse(h.state.docs.get('users/user1/bookings/doc1').startISO);
+  h.state.now=start-1;
+  assert.equal(verify(token).exp,start);
+  assert.equal(verify(token).eventId,'event1');
+  h.state.now++;
+  assert.equal(verify(token),null);
+ });
  await test('morning display adds am; noon/afternoon retain24h; UK DST correct',async()=>{const h=harness();const d=h.load('lib/rescheduleDisplay.ts');assert.equal(d.formatRescheduleTime('09:30'),'09:30 am');assert.equal(d.formatRescheduleTime('11:45'),'11:45 am');assert.equal(d.formatRescheduleTime('12:00'),'12:00');assert.equal(d.formatRescheduleTime('17:15'),'17:15');assert(d.formatRescheduleDateTime('2026-12-09T09:30:00Z').endsWith('09:30 am'));assert(d.formatRescheduleDateTime('2027-07-07T08:30:00Z').endsWith('09:30 am'));assert(d.formatRescheduleDateTime('2026-12-09T13:15:00Z').endsWith('13:15'));});
  await test('UK day windows handle clock-change midnight offsets',async()=>{const h=harness();const p=h.load('lib/reschedulePolicy.ts');assert.equal(p.ukMidnight('2027-03-28'),'2027-03-28T00:00:00.000Z');assert.equal(p.ukMidnight('2027-03-29'),'2027-03-28T23:00:00.000Z');assert.equal(p.ukMidnight('2027-10-31'),'2027-10-30T23:00:00.000Z');assert.equal(p.ukMidnight('2027-11-01'),'2027-11-01T00:00:00.000Z');});
  await test('lost coordination ownership stops before Calendar mutation',async()=>{const h=harness({listHook:s=>s.docs.set('calendarCoordination/primary',{owner:'another-request',expiresAtMs:s.now+120000})});assert.equal((await h.post()).status,503);assert.equal(h.state.patches.length,0);assert.equal(h.state.sends.length,0);});

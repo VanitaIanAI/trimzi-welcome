@@ -244,7 +244,7 @@ try {
         ? 'Pay online'
         : 'Pay on the day';
 
-    const cancelToken = signCancelToken({ eventId });
+    const cancelToken = signCancelToken({ eventId }, res.data.start?.dateTime);
     const cancelUrl = `${process.env.APP_BASE_URL || 'https://trimzi.co.uk'}/cancel?token=${cancelToken}`;
 
     const emailResult = await resend.emails.send({

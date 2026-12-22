@@ -28,7 +28,7 @@ export async function notifyReschedule(id: string): Promise<boolean> {
   const email = async () => {
     if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM || !process.env.CANCEL_TOKEN_SECRET) return false;
     try {
-      const cancelUrl = `${process.env.APP_BASE_URL || 'https://trimzi.co.uk'}/cancel?token=${signCancelToken({eventId: op.eventId})}`;
+      const cancelUrl = `${process.env.APP_BASE_URL || 'https://trimzi.co.uk'}/cancel?token=${signCancelToken({eventId: op.eventId}, op.newStartISO)}`;
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST', signal: AbortSignal.timeout(10_000),
         headers: {Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json'},
