@@ -177,6 +177,24 @@ async function test(name,fn){await fn();passed++;console.log('PASS '+name);}
  await test('destination hold creation shares diary coordination',async()=>{let release;const h=harness({patchWait:new Promise(r=>release=r)});const moving=h.post();while(!h.state.patches.length)await new Promise(r=>setTimeout(r,0));const holds=h.load('app/api/holds/route.ts');const r=await holds.POST(h.request('POST',{date:'2026-11-04',time:'11:00',barber:'Ian'}));assert.equal(r.status,409);release();await moving;});
  await test('payment update racing Calendar move preserves both sets of fields',async()=>{let release;const h=harness({patchWait:new Promise(r=>release=r)});const moving=h.post();while(!h.state.patches.length)await new Promise(r=>setTimeout(r,0));h.state.docs.set('users/user1/bookings/doc1',{...h.state.docs.get('users/user1/bookings/doc1'),paymentStatus:'paid',squarePaymentId:'new-payment'});h.state.events.get('event1').extendedProperties.private.squarePaymentId='new-payment';release();assert.equal((await moving).status,200);assert.equal(h.state.docs.get('users/user1/bookings/doc1').squarePaymentId,'new-payment');assert.equal(h.state.events.get('event1').extendedProperties.private.squarePaymentId,'new-payment');});
  for(const kind of ['email','sms'])for(const failure of ['Error','Reject'])await test(kind+failure+' cannot fail a saved move or suppress other notification',async()=>{const h=harness({[kind+failure]:true});const r=await h.post();assert.equal(r.status,200);assert.equal(r.body.notificationsAccepted,false);assert.equal(h.state.sends.length,2);await h.post();assert.equal(h.state.sends.length,2);});
+ await test('online handoff marker is opt-in and rides the same Calendar insert',async()=>{
+  for (const enabled of [false,true]) for (const signedIn of [false,true]) {
+   const h=harness({env:{STUDIO_TRIMZI_ONLINE_CAPTURE:enabled?'yes':undefined}});
+   const body={summary:"Men's - Scissor cut",date:'2026-12-23',startISO:'2026-12-23T11:00:00Z',
+    customerName:'Fictional Casey',customerPhone:'07900123456',attendeeEmail:'booking@example.test'};
+   const response=await h.load('app/api/bookings/route.ts').POST(h.request('POST',body,signedIn?'user1':null));
+   assert.equal(response.status,200);
+   assert.equal((await response.json()).eventId,'new-event');
+   assert.equal(h.state.inserts.length,1);
+   const event=h.state.events.get('new-event');
+   const saved=event.extendedProperties.private;
+   assert.equal(saved.studioOnlineHandoff,enabled?'v1':undefined);
+   assert.equal(saved.studioOnlineStart,enabled?event.start.dateTime:undefined);
+   assert.equal(saved.studioOnlineEnd,enabled?event.end.dateTime:undefined);
+   assert.equal(saved.bookingOwnerUid,signedIn?'user1':undefined);
+   assert.equal(h.state.sends.filter(send=>send.kind==='original-email').length,1);
+  }
+ });
  await test('new signed-in creation gets server-verified ownership and original confirmations',async()=>{const h=harness();const route=h.load('app/api/bookings/route.ts');const body={summary:"Men's - Scissor cut",date:'2026-12-23',startISO:'2026-12-23T11:00:00Z',customerName:'Test',customerPhone:'07900123456',attendeeEmail:'booking@example.test',paymentMethod:'pay_later'};const r=await route.POST(h.request('POST',body));assert.equal(r.status,200);const e=h.state.events.get('new-event');assert.equal(e.extendedProperties.private.bookingOwnerUid,'user1');assert.equal(e.extendedProperties.private.confirmationEmail,'booking@example.test');assert.equal(e.end.dateTime,'2026-12-23T11:45:00.000Z');assert.equal(h.state.sends.filter(x=>x.kind==='original-email').length,1);assert.equal(h.state.sends.filter(x=>x.kind==='sms').length,2);});
  await test('guest creation unchanged, no ownership granted',async()=>{const h=harness();const route=h.load('app/api/bookings/route.ts');const body={summary:"Men's - Scissor cut",date:'2026-12-23',startISO:'2026-12-23T11:00:00Z',customerName:'Test',customerPhone:'07900123456',attendeeEmail:'booking@example.test'};const r=await route.POST(h.request('POST',body,null));assert.equal(r.status,200);assert.equal(h.state.events.get('new-event').extendedProperties.private.bookingOwnerUid,undefined);});
 
