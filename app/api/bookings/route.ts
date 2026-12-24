@@ -175,6 +175,11 @@ const event = {
   reminders: { useDefault: true },
    extendedProperties: {
     private: {
+      ...(process.env.STUDIO_TRIMZI_ONLINE_CAPTURE === 'yes' ? {
+        studioOnlineHandoff: 'v1',
+        studioOnlineStart: start.toISOString(),
+        studioOnlineEnd: endISO,
+      } : {}),
       ...(bookingOwnerUid ? {bookingOwnerUid, confirmationEmail: attendeeEmail, bookingBarber: barber, bookingService: summary} : {}),
       // Durable reminder enrolment for guests and registered customers. No extra service call.
       trimziReminder: 'v1',
