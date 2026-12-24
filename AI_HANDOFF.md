@@ -29,3 +29,23 @@ Verification used Node v22.24.0 on Linux. `node_modules/.bin/tsc --noEmit
 Firebase and Calendar configuration, a locally generated throwaway Firebase
 build key, and Next's mocked Google Fonts responses. No production credentials
 or operational records were used.
+
+## New online booking handoff to Studio
+
+Application checkpoint `c39297e8520dccb5c647b498cad6a3b400990ad9` on
+`feature/studio-online-booking-handoff`, based on the verified deployed
+`22e466295264001ec70ec6622d7c29fdfa5ffdd1` cancellation-expiry branch. Work owns
+independent verification.
+
+With separately approved `STUDIO_TRIMZI_ONLINE_CAPTURE=yes`, the existing
+Calendar insert carries a private version marker and the original interval.
+This adds no Studio call, and keeps accepting Calendar bookings when Studio
+is down. The verified event itself is the durable source; the compatibility
+fallback UUID is never sent to Studio. The Studio adapter later reads marked
+events through its pinned Calendar reader. Do not set the flag for a deploy
+that has not yet had its Studio reader and authority verified.
+
+`node tests/reschedule.cjs` passed all 53 scenarios with mocked external
+services, including opt-in and default-off registered/guest booking inserts.
+The existing cancellation expiry and booking response remain unchanged.
+No production provider, configuration or data was accessed.
