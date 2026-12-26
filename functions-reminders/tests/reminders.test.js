@@ -70,6 +70,25 @@ test('later app move after prior reminder gets new reminder',async()=>{const f=f
 for(const offset of [-1,0,1])test(`app move lead 24h ${offset}`,async()=>{const f=fixture({time:originalTime-3*DAY});await f.run();const dest=f.time+DAY+offset;f.event=event(dest,{reminderRevision:'move',reminderScheduledAt:new Date(f.time).toISOString()});await f.run();assert.equal(f.parent().schedule.eligible,offset>0);});
 test('manual move within24h conservatively skipped',async()=>{const f=fixture({time:originalTime-3*DAY});await f.run();f.event.start.dateTime=new Date(f.time+12*HOUR).toISOString();f.event.end.dateTime=new Date(f.time+12*HOUR+45*60000).toISOString();await f.run();assert.equal(f.parent().schedule.origin,'observed-manual');assert.equal(f.parent().active,false);});
 test('manual move discovered ahead of deadline gets new due',async()=>{const f=fixture({time:originalTime-3*DAY});await f.run();f.event.start.dateTime=new Date(originalTime+DAY).toISOString();f.event.end.dateTime=new Date(originalTime+DAY+45*60000).toISOString();await f.run();assert.equal(f.parent().revision,2);f.time=originalTime;await f.run();assert.equal(f.sends.length,1);});
+test('direct Calendar move skips the old reminder and sends the new UK time once', async () => {
+  const f = fixture({ time: originalTime - 3 * DAY });
+  await f.run();
+  const movedStart = originalTime + DAY + 2 * HOUR;
+  f.event.start.dateTime = new Date(movedStart).toISOString();
+  f.event.end.dateTime = new Date(movedStart + 45 * 60000).toISOString();
+  f.time = originalTime - DAY;
+  await f.run();
+  assert.equal(f.sends.length, 0);
+  assert.equal(f.parent().schedule.dueAt, movedStart - DAY);
+  f.time = movedStart - DAY - 1;
+  await f.run();
+  assert.equal(f.sends.length, 0);
+  f.time++;
+  await f.run();
+  await f.run();
+  assert.equal(f.sends.length, 1);
+  assert.match(f.sends[0].payload.subject, /Thursday, 10 December 2026 at 13:00/);
+});
 test('manual move away and back creates new episode',async()=>{const f=fixture({time:originalTime-4*DAY});await f.run();f.event.start.dateTime=new Date(originalTime+DAY).toISOString();f.event.end.dateTime=new Date(originalTime+DAY+45*60000).toISOString();await f.run();f.event=event();await f.run();assert.equal(f.parent().revision,3);});
 test('partial enrolment repairs from marked Calendar event',async()=>{const f=fixture();assert.equal(f.db.data.size,0);await f.run();assert.equal(f.sends.length,1);});
 test('overlapping runs share one claim',async()=>{const f=fixture();await Promise.all([f.run(),f.run()]);assert.equal(f.sends.length,1);});
