@@ -15,7 +15,9 @@ This checkpoint supersedes historical instructions in [the preserved handover](d
 
 ## Current task and owner
 
-**Claude Code: assigned, awaiting start**, guarded backend edit/move for Studio-created manual appointments only, in the Studio repository. No customer-app implementation is assigned for this task. Do not begin TrimZi online edit/cancel or duplicate another agent's work. The Studio handover specifies code branches and authority pins. Work reviews next; the user approves production changes.
+The user transferred the first manual edit/move backend task from Claude to the ChatGPT/Codex session before Claude started. It is now completed OFFLINE in Studio draft PR#6 (3b840f643e6b6db062b8ca0987e704ca350847a3), depending on authority draft PR#5 (b41f43defe2d0f0935b4d7601dba112a0b04e409).14 focused tests and1 real emulator integration passed. These are implementation results, not independent review. No UI, live deployment or customer-app code changes.
+
+Claude remains paused as an implementer of that task; an independent reviewer is next, assigned by the user. Read the primary Studio handover for exact branches, commands and limitations. Keep customer production and Treatwell unchanged.
 
 ## Verification to reuse
 
