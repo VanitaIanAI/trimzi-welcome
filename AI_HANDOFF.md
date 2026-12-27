@@ -1,51 +1,35 @@
-# Cancellation-link expiry handover
+# Current customer-app coordination handover
 
-Application checkpoint `4f031bb51bddd44315c58856b95c31735ddddb0e` on
-`fix/cancellation-link-expiry`, based on main `914e04162c47d4d4c2bdb88a6cf49171c3827709`.
-Work owns independent verification before deployment is considered.
+This checkpoint supersedes historical instructions in [the preserved handover](docs/handovers/AI_HANDOFF-before-agent-workflow.md). Documentation updates are not deployments. Read [the primary Studio handover](https://github.com/VanitaIanAI/trimzi-barber-studio/blob/feature/studio-manual-appointment-integration/AI_HANDOFF.md) before cross-repository work.
 
-New confirmation links use the start returned by the saved Calendar event.
-Reschedule links use the new start from the completed operation. The signer
-requires an explicit UTC or offset timestamp for a future appointment. If the
-confirmed time is unusable, the existing email failure path handles the error
-and the separate SMS path continues. The event identity, signing secret and
-cancellation URL format are unchanged. New tokens expire at the start instant.
-Existing links keep the expiry and boundary originally signed into them. No
-emails were resent and no records were migrated. In-app cancellation, refund,
-payment and Calendar coordination logic are outside this change.
+## Live — last verified 26 December 2026
 
-Run `node tests/reschedule.cjs` on Node 22. All 52 affected scenarios passed
-with fictional inputs and mocked Firebase, Calendar, email and SMS. The new
-checks cover the confirmation and reschedule callers, UK clock changes, a
-link older than 24 hours, both sides of the start boundary, invalid or missing
-timestamps, invalid signatures and previously issued tokens.
+- Customer source `8e439c0e4ce3f01963e510baf754d5b204c0dc12`, coordination branch `feature/studio-online-booking-handoff`, draft PR#3; deployed SSR revision `ssrtrimzi-00079-run`. Do not assume `main` matches this release.
+- `STUDIO_TRIMZI_ONLINE_CAPTURE=yes` adds a marker to the SAME newly created Calendar event. Booking confirmation does not wait for Studio.
+- Studio source `000fd764ec5dada1b9db6890b95f9be113a0496f`, revision `trimzi-barber-studio-00029-gix`, has its explicit authenticated import enabled. Merely displaying Calendar appointments does not save Studio customer/history records.
+- A genuine new-booking/import/replay check remains pending in the last verified checkpoint. No historical import or unattended delivery. Deleted-before-discovery events cannot be found and moved/changed sources need review.
+- Studio manual creation remains enabled. Treatwell remains unchanged and outside editing scope.
+- Cancellation fix `22e466295264001ec70ec6622d7c29fdfa5ffdd1` is deployed and included in this app baseline: new booking/reschedule email links expire at confirmed appointment start. Preserve the existing secret, legacy link expiry, in-app cancellation, payment and refund rules.
+- Reminder function `appointmentReminders` was verified ACTIVE/enabled on the same Calendar, every30 minutes, revision `appointmentreminders-00002-hef`; last inspected26Dec runs were healthy. Delivery is around the24-hour mark; an already sent email cannot be withdrawn.
+- Direct Calendar move regression is committed as `0a4d108`, handover `f223eb9a1815287d7d9912db1bfc89cb096b2fd3`, draft PR#4;76 tests independently passed. This TEST-ONLY branch has an older app base: do not deploy it wholesale or lose the cancellation fix. Reminder runtime/configuration was unchanged and not redeployed.
 
-Deploy the issuer and verifier together through the normal app release, keeping
-the existing `CANCEL_TOKEN_SECRET`. Work can independently rerun the local
-tests and verify the draft checkpoint before any separately approved deployment.
+## Current task and owner
 
-Verification used Node v22.24.0 on Linux. `node_modules/.bin/tsc --noEmit
---incremental false` and `npm run build` passed. The build used fictional
-Firebase and Calendar configuration, a locally generated throwaway Firebase
-build key, and Next's mocked Google Fonts responses. No production credentials
-or operational records were used.
+**Claude Code: assigned, awaiting start**, guarded backend edit/move for Studio-created manual appointments only, in the Studio repository. No customer-app implementation is assigned for this task. Do not begin TrimZi online edit/cancel or duplicate another agent's work. The Studio handover specifies code branches and authority pins. Work reviews next; the user approves production changes.
 
-## New online booking handoff to Studio
+## Verification to reuse
 
-Application checkpoint `c39297e8520dccb5c647b498cad6a3b400990ad9` on
-`feature/studio-online-booking-handoff`, based on the verified deployed
-`22e466295264001ec70ec6622d7c29fdfa5ffdd1` cancellation-expiry branch. Work owns
-independent verification.
+Customer marker53 mocked scenarios and reminder76 tests passed. Actual deployed marker, packaged configuration and cancellation expiry were independently checked. Studio import9 server tests,1 emulator integration and fictional laptop/phone checks passed. A real new online import is still outstanding. Do not repeat unchanged suites or cloud inspections merely for reassurance.
 
-With separately approved `STUDIO_TRIMZI_ONLINE_CAPTURE=yes`, the existing
-Calendar insert carries a private version marker and the original interval.
-This adds no Studio call, and keeps accepting Calendar bookings when Studio
-is down. The verified event itself is the durable source; the compatibility
-fallback UUID is never sent to Studio. The Studio adapter later reads marked
-events through its pinned Calendar reader. Do not set the flag for a deploy
-that has not yet had its Studio reader and authority verified.
+## Shared agent workflow
 
-`node tests/reschedule.cjs` passed all 53 scenarios with mocked external
-services, including opt-in and default-off registered/guest booking inserts.
-The existing cancellation expiry and booking response remain unchanged.
-No production provider, configuration or data was accessed.
+1. The user owns priorities, passes briefs/results and approves live releases. Work owns scope, targeted independent verification and approved live operations. Claude Code or Codex owns one contained implementation and focused tests. Copilot handles separately assigned small tasks; Sagent reviews significant decisions when requested.
+2. Read both current repository handovers; verify branch/head and record owner, task status, branch and starting commit. One task owner and one writer per code branch; no overlapping implementations or extra agents unless requested.
+3. Use isolated code branches, preserve others' work and avoid wholesale merges/force pushes. Do not treat default branch or latest docs commit as production source.
+4. Reuse verified results and test changed behaviour; avoid unrelated suites, repeated reviews and unnecessary output. Never commit credentials, customer records or local operational inventories.
+5. Push code plus handover before delivery. Record exact commits/dependency pins, focused tests, limitations and next owner/action. Update the coordinating handover with feature branch/PR/status; private chat alone is insufficient. Fetch latest docs and preserve concurrent updates.
+6. If interrupted, checkpoint completed work, pending operations and exact next action. Resume without repeating completed work.
+
+## Next and boundaries
+
+Keep customer production unchanged during Claude's first Studio task. Future online edit/cancel must deliberately preserve booking lifecycle, notifications, cancellation/refund and reminder behaviour; a Calendar-only change does not implement those rules. No live access, deployment, migration, historical replay or Treatwell changes are authorised by this coding assignment.
