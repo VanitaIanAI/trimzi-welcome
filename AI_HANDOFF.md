@@ -15,7 +15,7 @@ This checkpoint supersedes historical instructions in [the preserved handover](d
 
 ## Current task and owner
 
-**Claude Code** now owns corrections to the offline Studio manual edit/move backend, transferred by the user from ChatGPT/Codex on 27 December 2026. Status: in progress. ChatGPT reviews next. Work is confined to Studio draft PR#6 (`feature/studio-manual-edit-backend`) and authority draft PR#5 (`feature/studio-manual-edit-authority`), covering four review findings only.
+Claude Code has implemented the four review corrections to the offline Studio manual edit/move backend. **Status: awaiting real Firestore emulator verification and ChatGPT's independent review; ChatGPT is the next owner.** Final commits: Studio [draft PR#6](https://github.com/VanitaIanAI/trimzi-barber-studio/pull/6) `bf30f4cfbfe4121ec4333fa4f6c76c2a9a64bff1`; authority [draft PR#5](https://github.com/VanitaIanAI/trimzi-barber-studio/pull/5) `7809a561934d69f4a2c9b2d8d11ba895d25f77ba`. No deployment, activation or live access.
 
 Read the [original independent review](https://github.com/VanitaIanAI/trimzi-barber-studio/blob/feature/studio-manual-appointment-integration/docs/reviews/2026-12-27-manual-edit-independent-review.md) and the [correction record](https://github.com/VanitaIanAI/trimzi-barber-studio/blob/feature/studio-manual-appointment-integration/docs/reviews/2026-12-27-manual-edit-corrections.md). No customer-app code is assigned or changed. Keep customer production and Treatwell unchanged.
 
